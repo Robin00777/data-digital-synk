@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# lead data & logs (private - never push)
+*.xlsx
+*.csv
+*.json
+!dashboard-web/package.json
+!dashboard-web/package-lock.json
+!dashboard-web/tsconfig.json
+!dashboard-web/components.json
+unsubscribed.txt
+*_log.txt
+cache/
+__pycache__/
+
+# node / next
+node_modules/
+.next/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts

@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-brand-50: #eef3ff;
+  --color-brand-100: #dbe5ff;
+  --color-brand-500: #3b63f3;
+  --color-brand-600: #2453d6;
+  --color-brand-700: #1c41ad;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: #f5f6f8;
+  color: #1d2433;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
