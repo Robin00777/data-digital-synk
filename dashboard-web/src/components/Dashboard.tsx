@@ -184,11 +184,6 @@ export function Dashboard({ initialQuery }: { initialQuery: string }) {
 
   const closeDrawer = useCallback(() => setOpenId(null), []);
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  }
-
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const sel = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500";
 
@@ -196,9 +191,8 @@ export function Dashboard({ initialQuery }: { initialQuery: string }) {
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1600px] items-center gap-4 px-6 py-3">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 font-bold text-white">D</div>
           <div>
-            <h1 className="text-base font-semibold leading-tight">DigitalSynk · Leads</h1>
+            <h1 className="text-base font-semibold leading-tight">Email Outreach</h1>
             <p className="text-xs text-slate-500">Schools & business outreach</p>
           </div>
           <div className="flex-1" />
@@ -207,9 +201,6 @@ export function Dashboard({ initialQuery }: { initialQuery: string }) {
           </a>
           <button onClick={refresh} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700">
             Refresh
-          </button>
-          <button onClick={logout} className="text-sm text-slate-500 hover:text-slate-800">
-            Logout
           </button>
         </div>
       </header>
