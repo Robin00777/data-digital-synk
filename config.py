@@ -25,6 +25,10 @@ CITIES = {
     "Ambala":        (30.3782, 76.7767, 7, "Tier 2"),
     "Hisar":         (29.1492, 75.7217, 7, "Tier 2"),
     "Moradabad":     (28.8386, 78.7733, 7, "Tier 2"),
+    # Alwar district industrial belt near NCR (Bhiwadi / Tapukara / Tijara)
+    "Bhiwadi":       (28.2104, 76.8606, 8, "Tier 2"),
+    "Tapukara":      (28.0790, 76.8130, 6, "Tier 2"),
+    "Tijara":        (27.9330, 76.8560, 7, "Tier 2"),
 }
 
 # Category label -> OpenStreetMap tag filters
@@ -51,4 +55,14 @@ GOOGLE_QUERIES = [
     "school", "CBSE school", "public school", "play school", "coaching institute", "college",
     "cafe", "restaurant", "bakery", "clinic",
     "dentist", "gym", "salon", "hotel", "real estate agent", "boutique", "jewellery shop",
+]
+
+# --biz: businesses that need WhatsApp automation (~4 cities/day on the free quota)
+GOOGLE_BIZ_QUERIES = [
+    "clinic", "dentist", "diagnostic lab", "real estate agent", "salon", "gym", "hotel", "restaurant",
+]
+
+# --edu: only these (saves Google quota: ~5 cities/day instead of ~2)
+GOOGLE_EDU_QUERIES = [
+    "school", "CBSE school", "public school", "play school", "coaching institute", "coaching classes",
 ]

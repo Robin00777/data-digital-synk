@@ -19,8 +19,10 @@ export function parseQuery(sp: URLSearchParams): LeadQuery {
   const num = (k: string, d: number) => Math.max(1, Number(sp.get(k)) || d);
   return {
     q: sp.get("q")?.trim() || "",
-    type: (sp.get("type") as LeadQuery["type"]) || "edu",
+    type: (sp.get("type") as LeadQuery["type"]) || "all",
     city: sp.get("city") || "",
+    state: sp.get("state") || "",
+    district: sp.get("district") || "",
     mail: (sp.get("mail") as LeadQuery["mail"]) || "",
     status: (sp.get("status") as LeadQuery["status"]) || undefined,
     hasPhone: sp.get("hasPhone") === "1",
@@ -37,6 +39,8 @@ export function buildFilter(q: LeadQuery): Filter<LeadDoc> {
   if (q.type === "edu") f.type = { $in: ["School", "Coaching/College"] };
   else if (q.type && q.type !== "all" && (LEAD_TYPES as readonly string[]).includes(q.type)) f.type = q.type;
   if (q.city) f.city = q.city;
+  if (q.state) f.state = q.state;
+  if (q.district) f.district = q.district;
   if (q.mail && (MAIL_STATUSES as readonly string[]).includes(q.mail)) f["mail.status"] = q.mail;
   if (q.status === "none") f.leadStatus = { $in: ["", null as unknown as LeadStatus] };
   else if (q.status && (LEAD_STATUSES as readonly string[]).includes(q.status)) f.leadStatus = q.status;
@@ -44,7 +48,7 @@ export function buildFilter(q: LeadQuery): Filter<LeadDoc> {
   if (q.hasEmail) f.email = { $nin: ["", null as unknown as string] };
   if (q.q) {
     const rx = new RegExp(escapeRx(q.q), "i");
-    f.$or = [{ name: rx }, { email: rx }, { phone: rx }, { remark: rx }, { category: rx }];
+    f.$or = [{ name: rx }, { email: rx }, { phone: rx }, { remark: rx }, { category: rx }, { city: rx }, { pincode: rx }];
   }
   return f;
 }
@@ -57,6 +61,9 @@ export function toLead(d: WithId<LeadDoc>): Lead {
     updatedAt: d.updatedAt ? new Date(d.updatedAt).toISOString() : "",
     notes: d.notes ?? [],
     leadStatus: d.leadStatus ?? "",
+    state: d.state ?? "",
+    district: d.district ?? d.city ?? "",
+    pincode: d.pincode ?? "",
     remark: d.remark ?? "",
   } as Lead;
 }
@@ -64,7 +71,7 @@ export function toLead(d: WithId<LeadDoc>): Lead {
 export async function listLeads(q: LeadQuery) {
   const col = await leadsCol();
   const filter = buildFilter(q);
-  const sortField = { sentAt: "mail.sentAt", name: "name", city: "city", updatedAt: "updatedAt" }[q.sort ?? "sentAt"];
+  const sortField = { sentAt: "mail.sentAt", name: "name", city: "district", updatedAt: "updatedAt" }[q.sort ?? "sentAt"];
   const page = q.page ?? 1;
   const size = q.pageSize ?? 50;
   const [docs, total] = await Promise.all([
@@ -113,7 +120,8 @@ export async function updateLead(id: string, patch: { leadStatus?: string; remar
 
 export async function getStats(q: LeadQuery): Promise<Stats> {
   const col = await leadsCol();
-  const base = buildFilter({ type: q.type, city: q.city });
+  const base = buildFilter({ type: q.type, city: q.city, state: q.state, district: q.district });
+  const geoLevel: Stats["geoLevel"] = q.state ? "district" : "state";
   // Day boundaries in India time, whatever timezone the server runs in.
   const IST = 330 * 60000;
   const DAY = 86400000;
@@ -122,8 +130,8 @@ export async function getStats(q: LeadQuery): Promise<Stats> {
 
   const [agg] = await col
     .aggregate<{
-      totals: Omit<Stats, "byCity" | "byStatus" | "daily">[];
-      byCity: Stats["byCity"];
+      totals: Omit<Stats, "geo" | "geoLevel" | "byStatus" | "daily">[];
+      geo: Stats["geo"];
       byStatus: Stats["byStatus"];
       daily: Stats["daily"];
     }>([
@@ -154,16 +162,17 @@ export async function getStats(q: LeadQuery): Promise<Stats> {
             },
             { $project: { _id: 0 } },
           ],
-          byCity: [
+          geo: [
             {
               $group: {
-                _id: "$city",
+                _id: { $ifNull: [`$${geoLevel}`, "Unknown"] },
                 total: { $sum: 1 },
+                withEmail: { $sum: { $cond: [{ $gt: ["$email", ""] }, 1, 0] } },
                 sent: { $sum: { $cond: [{ $eq: ["$mail.status", "Sent"] }, 1, 0] } },
               },
             },
             { $sort: { total: -1 } },
-            { $project: { _id: 0, city: "$_id", total: 1, sent: 1 } },
+            { $project: { _id: 0, name: "$_id", total: 1, withEmail: 1, sent: 1 } },
           ],
           byStatus: [
             { $match: { leadStatus: { $nin: ["", null] } } },
@@ -203,10 +212,16 @@ export async function getStats(q: LeadQuery): Promise<Stats> {
     const day = new Date(since.getTime() + IST + i * DAY).toISOString().slice(0, 10);
     daily.push({ day, sent: agg?.daily.find((d) => d.day === day)?.sent ?? 0 });
   }
-  return { ...t, byCity: agg?.byCity ?? [], byStatus: agg?.byStatus ?? [], daily };
+  return { ...t, geoLevel, geo: agg?.geo ?? [], byStatus: agg?.byStatus ?? [], daily };
 }
 
-export async function listCities(): Promise<string[]> {
+/** Dropdown options: every state, and the districts of the picked state. */
+export async function listGeo(state?: string): Promise<{ states: string[]; districts: string[] }> {
   const col = await leadsCol();
-  return (await col.distinct("city")).filter(Boolean).sort();
+  const [states, districts] = await Promise.all([
+    col.distinct("state"),
+    state ? col.distinct("district", { state }) : Promise.resolve([] as string[]),
+  ]);
+  const clean = (a: unknown[]) => (a.filter(Boolean) as string[]).sort();
+  return { states: clean(states), districts: clean(districts) };
 }

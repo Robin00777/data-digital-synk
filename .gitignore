@@ -22,3 +22,4 @@ node_modules/
 .vercel/
 *.tsbuildinfo
 next-env.d.ts
+no_mail_server.txt

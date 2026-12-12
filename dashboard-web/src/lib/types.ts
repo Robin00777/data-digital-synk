@@ -31,6 +31,9 @@ export interface LeadDoc {
   type: LeadType;
   category: string;
   city: string;
+  state: string;
+  district: string;
+  pincode: string;
   tier: string;
   email: string;
   phone: string;
@@ -56,6 +59,8 @@ export interface LeadQuery {
   q?: string;
   type?: "edu" | LeadType | "all";
   city?: string;
+  state?: string;
+  district?: string;
   mail?: MailStatus | "";
   status?: LeadStatus | "none";
   hasPhone?: boolean;
@@ -75,7 +80,9 @@ export interface Stats {
   pending: number;
   bounced: number;
   warm: number;
-  byCity: { city: string; total: number; sent: number }[];
+  /** States (no state picked) or the districts of the picked state. */
+  geoLevel: "state" | "district";
+  geo: { name: string; total: number; withEmail: number; sent: number }[];
   byStatus: { status: string; count: number }[];
   daily: { day: string; sent: number }[];
 }

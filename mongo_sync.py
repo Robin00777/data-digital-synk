@@ -1,7 +1,7 @@
 """
 Push local lead data into MongoDB (collection `leads`) for the Next.js dashboard.
 
-  python mongo_sync.py            # full sync: leads.xlsx + sent_log.csv + bounces + unsubscribes + old remarks.json
+  python mongo_sync.py            # full sync: leads.xlsx + india_schools.xlsx + sent_log.csv + bounces + unsubscribes
 
 Safe to run again and again: business details are refreshed, but lead status, remarks
 and notes typed in the dashboard are never overwritten.
@@ -20,6 +20,16 @@ import send_emails as se
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TYPES = ["School", "Coaching/College", "Other"]
+INDIA = os.path.join(HERE, "india_schools.xlsx")
+# state of the NCR / tier-2 cities in leads.xlsx (that file has no State column)
+CITY_STATE = {
+    "Delhi": "Delhi", "Noida": "Uttar Pradesh", "Greater Noida": "Uttar Pradesh", "Ghaziabad": "Uttar Pradesh",
+    "Meerut": "Uttar Pradesh", "Agra": "Uttar Pradesh", "Mathura": "Uttar Pradesh", "Aligarh": "Uttar Pradesh",
+    "Moradabad": "Uttar Pradesh", "Gurugram": "Haryana", "Faridabad": "Haryana", "Panipat": "Haryana",
+    "Sonipat": "Haryana", "Rohtak": "Haryana", "Karnal": "Haryana", "Ambala": "Haryana", "Hisar": "Haryana",
+    "Jaipur": "Rajasthan", "Alwar": "Rajasthan",
+    "Bhiwadi": "Rajasthan", "Tapukara": "Rajasthan", "Tijara": "Rajasthan", "Chandigarh": "Chandigarh", "Dehradun": "Uttarakhand",
+}
 _client = None
 
 
@@ -37,7 +47,7 @@ def col():
 
 def ensure_indexes(c):
     c.create_index("key", unique=True)
-    for f in ("type", "city", "mail.status", "leadStatus", "mail.sentAt", "updatedAt"):
+    for f in ("type", "city", "state", "district", "mail.status", "leadStatus", "mail.sentAt", "updatedAt"):
         c.create_index(f)
 
 
@@ -97,13 +107,29 @@ def full_sync(leads_path=os.path.join(HERE, "leads.xlsx")):
     if os.path.exists(rp):
         old_remarks = json.load(open(rp, encoding="utf-8"))
 
-    ws = load_workbook(leads_path, read_only=True)["All Businesses"]
-    it = ws.iter_rows(values_only=True)
-    head = next(it)
     now = datetime.now(timezone.utc)
-    ops, seen = [], set()
-    for row in it:
-        r = dict(zip(head, row))
+    ops, seen, osm_seen = [], set(), set()
+
+    def rows_of(path):
+        if not os.path.exists(path):
+            return
+        ws = load_workbook(path, read_only=True)["All Businesses"]
+        it = ws.iter_rows(values_only=True)
+        head = next(it)
+        for row in it:
+            yield dict(zip(head, row))
+
+    def all_rows():
+        for r in list(rows_of(leads_path)) + list(rows_of(os.path.join(HERE, "leads_bhiwadi.xlsx"))) + list(rows_of(os.path.join(HERE, "leads_ncr_biz.xlsx"))) + list(rows_of(os.path.join(HERE, "leads_biz_cities.xlsx"))):
+            osm_seen.add(str(r.get("Maps Link") or ""))
+            r.setdefault("State", CITY_STATE.get(str(r.get("City") or ""), ""))
+            r.setdefault("District", r.get("City"))
+            yield r
+        for r in rows_of(INDIA):  # all-India file: skip places already in leads.xlsx
+            if str(r.get("Maps Link") or "") not in osm_seen:
+                yield r
+
+    for r in all_rows():
         name = str(r.get("Name") or "").strip()
         if not name:
             continue
@@ -132,6 +158,9 @@ def full_sync(leads_path=os.path.join(HERE, "leads.xlsx")):
             "type": TYPES[se.edu_rank(r)],
             "category": str(r.get("Category") or ""),
             "city": city,
+            "state": str(r.get("State") or ""),
+            "district": str(r.get("District") or city),
+            "pincode": str(r.get("Pincode") or ""),
             "tier": str(r.get("Tier") or ""),
             "email": email,
             "phone": str(r.get("Phone") or "").split(";")[0].strip(),

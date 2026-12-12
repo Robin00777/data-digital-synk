@@ -1,0 +1,24 @@
+Subject: WhatsApp automation for {name} - fewer calls, more customers
+Hi {name} Team,
+
+Greetings from DigitalSynk!
+
+Most of your customers in {city} are already on WhatsApp. We set up WhatsApp automation for businesses like yours, so that customers get answers instantly, even when your team is busy:
+
+- {benefit}
+- Instant auto-replies 24x7 with your prices, timings, location and catalog
+- Bulk updates and offers to your customer list through the official WhatsApp Business API
+
+We can also build a fast website or your own mobile app that connects with it, if you need one.
+
+Can I show you a free 10-minute demo set up for {name}? Just reply to this email or call/WhatsApp us at +91 77408 47114.
+
+Regards,
+DigitalSynk
+WhatsApp Automation | Website Development | App Development
+Phone/WhatsApp: +91 77408 47114
+Website: https://digitalsynk.com
+Email: info@digitalsynk.com
+
+---
+If you don't want to hear from us again, simply reply "unsubscribe".

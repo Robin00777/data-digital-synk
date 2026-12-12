@@ -57,7 +57,7 @@ export function LeadsTable({
         <thead>
           <tr>
             <Th sort={sort} dir={dir} onSort={onSort} k="name">School / Business</Th>
-            <Th sort={sort} dir={dir} onSort={onSort} k="city">City</Th>
+            <Th sort={sort} dir={dir} onSort={onSort} k="city">Location</Th>
             <Th sort={sort} dir={dir} onSort={onSort}>Email</Th>
             <Th sort={sort} dir={dir} onSort={onSort}>Mobile</Th>
             <Th sort={sort} dir={dir} onSort={onSort}>Mail</Th>
@@ -128,7 +128,13 @@ function Row({
           )}
         </div>
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">{r.city}</td>
+      <td className="whitespace-nowrap px-3 py-2.5">
+        <div className="text-slate-700">{r.district || r.city}</div>
+        <div className="text-xs text-slate-400">
+          {r.state}
+          {r.pincode && ` · ${r.pincode}`}
+        </div>
+      </td>
       <td className="px-3 py-2.5">
         {r.email ? (
           <a href={`mailto:${r.email}`} className="break-all text-brand-600 hover:underline">

@@ -54,7 +54,7 @@ export function LeadDrawer({ id, onClose, onChanged }: { id: string | null; onCl
             <h2 className="text-base font-semibold">{lead?.name ?? "Loading…"}</h2>
             {lead && (
               <p className="mt-0.5 text-sm text-slate-500">
-                {lead.type} · {lead.category} · {lead.city}
+                {lead.type} · {lead.category} · {[lead.city, lead.district !== lead.city && lead.district, lead.state, lead.pincode].filter(Boolean).join(", ")}
               </p>
             )}
           </div>

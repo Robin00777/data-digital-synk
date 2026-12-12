@@ -25,12 +25,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from config import CITIES, OSM_CATEGORIES, GOOGLE_QUERIES
+from config import CITIES, OSM_CATEGORIES, GOOGLE_QUERIES, GOOGLE_EDU_QUERIES, GOOGLE_BIZ_QUERIES
 
 OVERPASS_URLS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://lz4.overpass-api.de/api/interpreter",
-    "https://z.overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
@@ -140,26 +137,39 @@ def fetch_osm(city, lat, lon, radius_km, tier):
 
 
 # ---------------------------------------------------------------- Google Places (optional)
-def fetch_google(city, lat, lon, radius_km, tier, key):
+GOOGLE_QUOTA_OVER = False
+
+
+def fetch_google(city, lat, lon, radius_km, tier, key, edu=False, biz=False):
+    """Returns rows. Full cache (all categories) also covers --edu runs."""
+    global GOOGLE_QUOTA_OVER
     import json
     os.makedirs(CACHE_DIR, exist_ok=True)
-    cache = os.path.join(CACHE_DIR, f"google_{city.replace(' ', '_')}.json")
-    if os.path.exists(cache):
-        return json.load(open(cache, encoding="utf-8"))
-    rows, ok = _fetch_google(city, lat, lon, radius_km, tier, key)
+    slug = city.replace(' ', '_')
+    full = os.path.join(CACHE_DIR, f"google_{slug}.json")
+    edu_cache = os.path.join(CACHE_DIR, f"google_{'biz' if biz else 'edu'}_{slug}.json")
+    for c in ([full, edu_cache] if edu or biz else [full]):
+        if os.path.exists(c):
+            return json.load(open(c, encoding="utf-8"))
+    if GOOGLE_QUOTA_OVER:
+        return []
+    rows, ok = _fetch_google(city, lat, lon, radius_km, tier, key,
+                             GOOGLE_BIZ_QUERIES if biz else GOOGLE_EDU_QUERIES if edu else GOOGLE_QUERIES)
+    if not ok:
+        GOOGLE_QUOTA_OVER = True
     if rows and ok:  # cache only complete results (not quota-limited ones)
-        json.dump(rows, open(cache, "w", encoding="utf-8"))
+        json.dump(rows, open(edu_cache if edu or biz else full, "w", encoding="utf-8"))
     return rows
 
 
-def _fetch_google(city, lat, lon, radius_km, tier, key):
+def _fetch_google(city, lat, lon, radius_km, tier, key, queries):
     url = "https://places.googleapis.com/v1/places:searchText"
     fields = ("places.displayName,places.formattedAddress,places.nationalPhoneNumber,"
               "places.websiteUri,places.rating,places.userRatingCount,places.googleMapsUri,"
               "places.primaryTypeDisplayName,places.businessStatus,nextPageToken")
     headers = {"X-Goog-Api-Key": key, "X-Goog-FieldMask": fields, "Content-Type": "application/json"}
     rows, ok = [], True
-    for q in GOOGLE_QUERIES:
+    for q in queries:
         if not ok:
             break
         body = {"textQuery": f"{q} in {city}", "pageSize": 20,
@@ -348,6 +358,8 @@ def main():
     ap.add_argument("--cities", nargs="*", help="subset of cities from config.py")
     ap.add_argument("--no-crawl", action="store_true", help="skip website email crawling")
     ap.add_argument("--out", default="leads.xlsx")
+    ap.add_argument("--edu", action="store_true", help="Google: only school/coaching searches (saves quota)")
+    ap.add_argument("--biz", action="store_true", help="Google: only clinic/real estate/salon/gym/hotel/restaurant")
     args = ap.parse_args()
 
     cities = {c: CITIES[c] for c in (args.cities or CITIES)}
@@ -361,7 +373,7 @@ def main():
         print(f"    OpenStreetMap: {len(osm)}")
         rows += osm
         if gkey:
-            g = fetch_google(city, lat, lon, rad, tier, gkey)
+            g = fetch_google(city, lat, lon, rad, tier, gkey, edu=args.edu, biz=args.biz)
             print(f"    Google Places: {len(g)}")
             rows += g
         time.sleep(3)
@@ -377,8 +389,18 @@ def main():
             r["Has Website"] = "No"
 
     if not args.no_crawl:
-        todo = [r for r in rows if r["Website"] and not r["Email"]]
-        print(f"Crawling {len(todo)} websites for emails ...")
+        import json
+        ccache_path = os.path.join(CACHE_DIR, "crawl_emails.json")
+        ccache = json.load(open(ccache_path, encoding="utf-8")) if os.path.exists(ccache_path) else {}
+        todo = []
+        for r in rows:
+            if r["Website"] and not r["Email"]:
+                if r["Website"] in ccache:
+                    if ccache[r["Website"]]:
+                        r["Email"], r["Email Source"] = ccache[r["Website"]], "Website"
+                else:
+                    todo.append(r)
+        print(f"Crawling {len(todo)} websites for emails ({len(ccache)} already in cache) ...")
         done = 0
         with ThreadPoolExecutor(max_workers=16) as ex:
             futs = {ex.submit(crawl_emails, r["Website"]): r for r in todo}
@@ -388,11 +410,14 @@ def main():
                     em = f.result()
                 except Exception:
                     em = ""
+                ccache[futs[f]["Website"]] = em
                 if em:
                     futs[f]["Email"] = em
                     futs[f]["Email Source"] = "Website"
                 if done % 100 == 0:
                     print(f"    {done}/{len(todo)}")
+                    json.dump(ccache, open(ccache_path, "w", encoding="utf-8"))
+        json.dump(ccache, open(ccache_path, "w", encoding="utf-8"))
 
     rows.sort(key=lambda r: (r["Tier"], r["City"], r["Category"], r["Name"]))
     save_excel(rows, args.out)

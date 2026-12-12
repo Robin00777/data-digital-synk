@@ -6,7 +6,10 @@ const COLS = [
   ["Name", "name"],
   ["Type", "type"],
   ["Category", "category"],
+  ["State", "state"],
+  ["District", "district"],
   ["City", "city"],
+  ["Pincode", "pincode"],
   ["Email", "email"],
   ["Mobile", "phone"],
   ["Mail status", "mail.status"],
@@ -24,7 +27,7 @@ function get(o: Record<string, unknown>, path: string): unknown {
 export async function GET(request: NextRequest) {
   const q = parseQuery(request.nextUrl.searchParams);
   const col = await leadsCol();
-  const docs = await col.find(buildFilter(q), { projection: { notes: 0 } }).sort({ city: 1, name: 1 }).toArray();
+  const docs = await col.find(buildFilter(q), { projection: { notes: 0 } }).sort({ state: 1, district: 1, name: 1 }).toArray();
   const cell = (v: unknown) => {
     const s = v instanceof Date ? v.toISOString().slice(0, 16).replace("T", " ") : String(v ?? "");
     return `"${s.replace(/"/g, '""')}"`;

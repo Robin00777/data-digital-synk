@@ -12,7 +12,8 @@ import { LEAD_STATUSES, MAIL_STATUSES, type Lead, type MailStatus, type Stats } 
 type Filters = {
   q: string;
   type: string;
-  city: string;
+  state: string;
+  district: string;
   mail: string;
   status: string;
   hasPhone: boolean;
@@ -24,8 +25,9 @@ type Filters = {
 
 const DEFAULTS: Filters = {
   q: "",
-  type: "edu",
-  city: "",
+  type: "all",
+  state: "",
+  district: "",
   mail: "",
   status: "",
   hasPhone: false,
@@ -50,7 +52,8 @@ function fromParams(sp: URLSearchParams): Filters {
   return {
     q: sp.get("q") ?? "",
     type: sp.get("type") ?? DEFAULTS.type,
-    city: sp.get("city") ?? "",
+    state: sp.get("state") ?? "",
+    district: sp.get("district") ?? "",
     mail: sp.get("mail") ?? "",
     status: sp.get("status") ?? "",
     hasPhone: sp.get("hasPhone") === "1",
@@ -65,14 +68,15 @@ type LoadResult = {
   key: string;
   rows: Lead[];
   total: number;
-  stats: (Stats & { cities: string[] }) | null;
+  stats: (Stats & { states: string[]; districts: string[] }) | null;
   error: string;
 };
 
 function statParams(f: Filters) {
   const p = new URLSearchParams();
   if (f.type !== DEFAULTS.type) p.set("type", f.type);
-  if (f.city) p.set("city", f.city);
+  if (f.state) p.set("state", f.state);
+  if (f.district) p.set("district", f.district);
   return p;
 }
 
@@ -195,7 +199,7 @@ export function Dashboard({ initialQuery }: { initialQuery: string }) {
           <div className="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 font-bold text-white">D</div>
           <div>
             <h1 className="text-base font-semibold leading-tight">DigitalSynk · Leads</h1>
-            <p className="text-xs text-slate-500">Schools & coaching outreach</p>
+            <p className="text-xs text-slate-500">Schools & business outreach</p>
           </div>
           <div className="flex-1" />
           <a href={`/api/export?${params}`} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:border-brand-500 hover:text-brand-600">
@@ -218,7 +222,13 @@ export function Dashboard({ initialQuery }: { initialQuery: string }) {
         )}
 
         <StatCards stats={stats} activeMail={f.mail} onPick={(mail: MailStatus | "") => set({ mail })} />
-        <Insights stats={stats} />
+        <Insights
+          stats={stats}
+          state={f.state}
+          district={f.district}
+          onPick={(level, name) => set(level === "state" ? { state: name, district: "" } : { district: name })}
+          onBack={() => set(f.district ? { district: "" } : { state: "", district: "" })}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -233,12 +243,23 @@ export function Dashboard({ initialQuery }: { initialQuery: string }) {
             <option value="School">Schools only</option>
             <option value="Coaching/College">Coaching / College</option>
             <option value="Other">Other businesses</option>
-            <option value="all">All</option>
+            <option value="all">All (schools + businesses)</option>
           </select>
-          <select value={f.city} onChange={(e) => set({ city: e.target.value })} className={sel}>
-            <option value="">All cities</option>
-            {stats?.cities.map((c) => (
-              <option key={c}>{c}</option>
+          <select value={f.state} onChange={(e) => set({ state: e.target.value, district: "" })} className={sel}>
+            <option value="">All states</option>
+            {stats?.states.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <select
+            value={f.district}
+            onChange={(e) => set({ district: e.target.value })}
+            disabled={!f.state}
+            className={`${sel} disabled:opacity-50`}
+          >
+            <option value="">{f.state ? "All districts" : "District (pick state)"}</option>
+            {stats?.districts.map((d) => (
+              <option key={d}>{d}</option>
             ))}
           </select>
           <select value={f.mail} onChange={(e) => set({ mail: e.target.value })} className={sel}>
